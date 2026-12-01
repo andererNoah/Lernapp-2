@@ -441,8 +441,13 @@ function naechsteFrage(){
     else return rundenEnde();
   }
   const a = K.jetzt = konkret(K.aufgaben[K.nr]); K.nr++; K.phase = "frage";
+  frageMalen(a);
+}
+/* Zeichnet die Fragekarte. Bearbeiter sehen oben „✎ Bearbeiten“ (bearbeiten.js); nach dem Speichern wird die Karte neu gezeichnet. */
+function frageMalen(a){
   const kopf = h("h2", {class:"frage", tabindex:"-1"}, a.frage || "Ergänze den Satz.");
-  K.el.frage.replaceChildren(...[K.zweite ? h("p", {class:"marke2"}, "Zweite Chance") : null, kopf, AUFGABEN[a.typ](a, ok => beantwortet(a, ok))].filter(Boolean));
+  const stift = bearbeitKnopf(a, () => { if (K.jetzt === a && K.phase === "frage") frageMalen(a); });
+  K.el.frage.replaceChildren(...[stift, K.zweite ? h("p", {class:"marke2"}, "Zweite Chance") : null, kopf, AUFGABEN[a.typ](a, ok => beantwortet(a, ok))].filter(Boolean));
   K.el.frage.classList.remove("wackeln", "treffer"); maleFigur("ruhig");
   if (a.typ !== "eingabe") { try { kopf.focus({preventScroll:true}); } catch (e) {} }
   maleWerte(); window.scrollTo(0, 0);

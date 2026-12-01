@@ -158,21 +158,22 @@ function aufgabenBearbeiten(k, meldung){
       h("button", {class:"knopf", type:"button", onclick:() => location.reload()}, "Neu laden")),
     h("section", {class:"karte"}, h("ul", {class:"bearbeitliste"}, roh.map(r => zeile(r.schluessel, r.original, "alt")), neue.map(([s, kor]) => zeile(s, kor.aufgabe || {typ:"wahl"}, "neu")))));
 }
-/* Formular für eine Aufgabe. Bei einer neuen Aufgabe ist der Typ wählbar. */
-function aufgabeFormular(k, schluessel, aufgabe, istNeu){
-  beginne("bearbeiten"); tagPruefen();
+/* Das Formular für eine Aufgabe als Baustein. Bei einer neuen Aufgabe ist der Typ wählbar.
+   gespeichert(neu) wird nach erfolgreichem Speichern aufgerufen. */
+function formularBauen(kapitelId, schluessel, aufgabe, istNeu, gespeichert){
   let typ = aufgabe ? aufgabe.typ : "wahl";
   const box = h("div"), fehler = h("p", {class:"pruefbericht schlecht", hidden:true, role:"alert"});
   const json = !FELDER[typ];                                                   // seltene Typen (Wahrheitstabelle, Schalter …): als JSON
   const felder = {};
   const male = () => {
+    for (const f of Object.keys(felder)) delete felder[f];
     const a = aufgabe && aufgabe.typ === typ ? aufgabe : VORLAGEN[typ];
     const teile = [];
-    if (json){ felder.json = h("textarea", {class:"freitext", rows:"10", "aria-label":"Aufgabe als JSON"}); felder.json.value = JSON.stringify(aufgabe, null, 1); teile.push(h("label", {class:"leise klein"}, "Aufgabe (JSON)", felder.json)); }
+    if (json){ felder.json = h("textarea", {class:"freitext", rows:"10", "aria-label":"Aufgabe als JSON"}); const kopie = Object.assign({}, aufgabe); delete kopie.id; delete kopie.kennung; felder.json.value = JSON.stringify(kopie, null, 1); teile.push(h("label", {class:"leise klein"}, "Aufgabe (JSON)", felder.json)); }
     else for (const [f, label, art] of FELDER[typ]){
+      const gross = /^(zeilen|gruppen|paare|tabelle|punkte)$/.test(art || "") || f === "frage" || (f === "text" && typ === "luecke");
       const el = art === "janein" ? h("select", {class:"namensfeld"}, h("option", {value:"ja"}, "stimmt"), h("option", {value:"nein"}, "stimmt nicht"))
-        : /^(zeilen|gruppen|paare|tabelle|punkte)$/.test(art || "") || f === "frage" || f === "text" && typ === "luecke" ? h("textarea", {class:"freitext", rows:f === "frage" || f === "text" && typ === "luecke" ? "3" : "5"})
-        : h("input", {class:"namensfeld", type:"text"});
+        : gross ? h("textarea", {class:"freitext", rows:f === "frage" || f === "text" ? "3" : "5"}) : h("input", {class:"namensfeld", type:"text"});
       if (art === "janein") el.value = a.stimmt === false ? "nein" : "ja"; else el.value = alsText(a, f, art);
       felder[f] = el; teile.push(h("label", {class:"leise klein"}, label, el));
     }
@@ -181,20 +182,58 @@ function aufgabeFormular(k, schluessel, aufgabe, istNeu){
   };
   const typWahl = istNeu ? h("select", {class:"namensfeld", "aria-label":"Aufgabentyp"}, Object.entries(TYP_NAMEN).map(([t, n]) => h("option", {value:t}, n))) : null;
   if (typWahl){ typWahl.value = typ; typWahl.addEventListener("change", () => { typ = typWahl.value; male(); }); }
+  const zeigeFehler = text => { fehler.hidden = false; fehler.textContent = text; };
   const speichern = h("button", {class:"knopf haupt gross", type:"button", onclick:async () => {
     let neu;
     try { neu = json ? JSON.parse(felder.json.value) : ausText(typ, Object.fromEntries(Object.entries(felder).map(([f, el]) => [f, el.value])), aufgabe && aufgabe.typ === typ ? aufgabe : {}); }
-    catch (e) { fehler.hidden = false; fehler.textContent = "Das JSON ist nicht gültig."; return; }
+    catch (e) { zeigeFehler("Das JSON ist nicht gültig."); return; }
     delete neu.id; delete neu.kennung;
     let gut = false; try { gut = !!AUFGABE_VOLLSTAENDIG[neu.typ] && AUFGABE_VOLLSTAENDIG[neu.typ](neu); } catch (e) {}
-    if (!gut){ fehler.hidden = false; fehler.textContent = "So ist die Aufgabe nicht vollständig. Prüfe die Felder (z. B. mindestens zwei Antworten, Lücken in {Klammern}, Tabellenlücken mit ?)."; return; }
+    if (!gut){ zeigeFehler("So ist die Aufgabe nicht vollständig. Prüfe die Felder (z. B. mindestens zwei Antworten, Lücken in {Klammern}, Tabellenlücken mit ?)."); return; }
     speichern.disabled = true;
-    try { await korrekturSpeichern(schluessel, {kapitel:k.id, aufgabe:neu}); aufgabenBearbeiten(k, "Gespeichert. Gilt für alle, sobald die App neu geladen wird."); }
-    catch (e) { speichern.disabled = false; fehler.hidden = false; fehler.textContent = e.status === 401 || e.status === 403 ? "Abgelehnt: Deine Kennung steht noch nicht in den Firebase-Regeln." : "Speichern hat nicht geklappt. Bist du online?"; }
+    try { await korrekturSpeichern(schluessel, {kapitel:kapitelId, aufgabe:neu}); gespeichert(neu); }
+    catch (e) { speichern.disabled = false; zeigeFehler(e.status === 401 || e.status === 403 ? "Abgelehnt: Deine Kennung steht noch nicht in den Firebase-Regeln." : "Speichern hat nicht geklappt. Bist du online?"); }
   }}, "Speichern");
   male();
+  return h("div", {class:"hochladen"}, typWahl ? h("label", {class:"leise klein"}, "Typ", typWahl) : h("p", {class:"leise klein"}, TYP_NAMEN[typ] || typ), box, fehler,
+    h("div", {class:"aktionen"}, speichern));
+}
+/* Formular als eigene Seite (aus der Liste „Aufgaben bearbeiten“). */
+function aufgabeFormular(k, schluessel, aufgabe, istNeu){
+  beginne("bearbeiten"); tagPruefen();
   rahmen("angriff", h("div", {class:"ladenkopf"}, h("button", {class:"knopf klein", type:"button", onclick:() => aufgabenBearbeiten(k)}, "Zurück"), h("h1", {class:"seitentitel"}, istNeu ? "Neue Aufgabe" : "Aufgabe bearbeiten")),
     h("p", {class:"einstieg"}, k.titel),
-    h("section", {class:"karte hochladen"}, typWahl ? h("label", {class:"leise klein"}, "Typ", typWahl) : h("p", {class:"leise klein"}, TYP_NAMEN[typ] || typ), box, fehler,
-      h("div", {class:"aktionen"}, speichern)));
+    h("section", {class:"karte"}, formularBauen(k.id, schluessel, aufgabe, istNeu, () => aufgabenBearbeiten(k, "Gespeichert. Gilt für alle, sobald die App neu geladen wird."))));
+}
+
+/* ---------- Direkt im Spiel: die gerade gezeigte Aufgabe bearbeiten ---------- */
+
+/* Aus der Kennung „kapitel:kennung“ den Schlüssel der Korrektur. Neue Aufgaben haben „kapitel:neu-…“, ihr Schlüssel ist „neu-…“. */
+function korrekturOrt(a){
+  const i = a && a.id ? a.id.indexOf(":") : -1; if (i < 1) return null;
+  const kapitel = a.id.slice(0, i), kennung = a.id.slice(i + 1);
+  return {kapitel, schluessel:kennung.startsWith("neu-") ? kennung : a.id};
+}
+const imSpielBearbeitbar = a => istBearbeiter() && a && a.typ !== "rechnen" && !!korrekturOrt(a);
+/* Übernimmt eine Änderung sofort in die laufende Sitzung (für alle anderen gilt sie nach dem Neuladen). */
+function aufgabeErsetzen(a, neu){
+  const id = a.id;
+  for (const f of Object.keys(a)) if (f !== "id") delete a[f];
+  Object.assign(a, neu, {id});
+}
+/* Knopf auf der Fragekarte: Fenster mit Formular. danach() zeichnet die Karte neu. */
+function bearbeitKnopf(a, danach){
+  if (!imSpielBearbeitbar(a)) return null;
+  return h("button", {class:"textknopf bearbeitknopf", type:"button", onclick:() => {
+    const ort = korrekturOrt(a), status = h("p", {class:"leise klein", role:"status"});
+    const ausblenden = h("button", {class:"knopf klein", type:"button", onclick:async () => {
+      if (!confirm("Diese Aufgabe für alle ausblenden?")) return;
+      ausblenden.disabled = true;
+      try { await korrekturSpeichern(ort.schluessel, {kapitel:ort.kapitel, geloescht:true, aufgabe:ort.schluessel.startsWith("neu-") ? a : undefined}); status.textContent = "Ausgeblendet. Ab dem nächsten Laden ist sie für alle weg."; }
+      catch (e) { ausblenden.disabled = false; status.textContent = e.status === 401 || e.status === 403 ? "Abgelehnt: Deine Kennung steht noch nicht in den Firebase-Regeln." : "Hat nicht geklappt. Bist du online?"; }
+    }}, "Aufgabe ausblenden");
+    const zu = fenster(h("h2", {class:"fenstertitel"}, "Aufgabe bearbeiten"),
+      formularBauen(ort.kapitel, ort.schluessel, a, false, neu => { aufgabeErsetzen(a, neu); zu(); if (danach) danach(); }),
+      status, h("div", {class:"aktionen mitte"}, ausblenden, h("button", {class:"knopf klein", type:"button", onclick:() => zu()}, "Abbrechen")));
+  }}, "✎ Bearbeiten");
 }
