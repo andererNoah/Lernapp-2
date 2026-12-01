@@ -516,3 +516,5 @@ a.knopf{text-decoration:none;color:inherit}
 .bearbeitzeile p{margin:0}
 .bearbeitzeile .aktionen{margin-top:8px}
 .bearbeitzeile.weg p{opacity:.6;text-decoration:line-through}
+.bearbeitknopf{float:right;margin:-4px 0 4px 12px;font-size:14.5px}
+.fensterkarte .hochladen .namensfeld,.fensterkarte .hochladen .freitext{width:100%;box-sizing:border-box}
