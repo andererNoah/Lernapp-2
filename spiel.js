@@ -246,7 +246,9 @@ function kapitelFenster(k){
     i > st + 1 ? symbol("schloss") : symbol("stern"), h("span", null, "Stufe " + i), h("span", {class:"abwehrtext"}, "mindestens " + REGELN.bestehenAb[i - 1] + " von " + REGELN.fragenProRunde + " auf Anhieb richtig")));
   const zu = fenster(h("h2", {class:"fenstertitel"}, k.titel), h("p", {class:"leise"}, k.stichworte), reifeBalken(k.aufgaben),
     h("p", {class:"leise klein"}, l.fest + " von " + l.gesamt + " Aufgaben klausurfest" + (l.faellig ? ", " + l.faellig + " fällig" : "")),
-    h("div", {class:"stufen"}, stufen), h("button", {class:"knopf klein", type:"button", onclick:() => zu()}, "Zurück"));
+    h("div", {class:"stufen"}, stufen),
+    h("div", {class:"aktionen mitte"}, h("button", {class:"knopf klein", type:"button", onclick:() => zu()}, "Zurück"),
+      istBearbeiter() ? h("button", {class:"knopf klein gelb", type:"button", onclick:() => { zu(); aufgabenBearbeiten(k); }}, "Aufgaben bearbeiten") : null));
 }
 function bossFenster(thema, offen){
   const besiegt = G.boss[thema.id] === wocheNr();
@@ -544,7 +546,7 @@ function umzugsHinweis(){
 }
 async function start(){
   if (umzugsHinweis()) return;
-  await lernstoffOeffnen(); await kursOrtBestimmen(); await hochgeladeneLaden();          // hochladen.js: eigene Themen des Kurses
+  await lernstoffOeffnen(); await kursOrtBestimmen(); await hochgeladeneLaden(); await korrekturenLaden();          // hochladen.js: eigene Themen des Kurses; bearbeiten.js: Korrekturen
   bereiteLernstoffAuf();
   try { G = standAus(JSON.parse(localStorage.getItem(SPEICHER) || localStorage.getItem("chipdorf-v3") || "null")) || G; } catch (e) {}
   if (!KAPITEL.length || /[?&]pruefen\b/.test(location.search)){ document.body.dataset.ansicht = "bericht"; app.replaceChildren(lernstoffBericht()); }

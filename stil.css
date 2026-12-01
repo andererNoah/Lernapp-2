@@ -509,3 +509,10 @@ a.knopf{text-decoration:none;color:inherit}
 .pruefbericht{margin:14px 0 4px;padding:8px 12px;border-radius:12px;border:2px solid var(--tinte)}
 .pruefbericht.gut{background:var(--gut-hell)}
 .pruefbericht.schlecht{background:var(--schlecht-hell)}
+/* Aufgaben bearbeiten (bearbeiten.js) */
+.bearbeitliste{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+.bearbeitzeile{padding-bottom:12px;border-bottom:2px dashed var(--linie)}
+.bearbeitzeile:last-child{border-bottom:0;padding-bottom:0}
+.bearbeitzeile p{margin:0}
+.bearbeitzeile .aktionen{margin-top:8px}
+.bearbeitzeile.weg p{opacity:.6;text-decoration:line-through}
